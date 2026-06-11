@@ -2,6 +2,12 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Load environment variables from .env file before any other imports that use them
+load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env")
 
 import streamlit as st
 

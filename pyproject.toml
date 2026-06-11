@@ -10,6 +10,7 @@ dependencies = [
     "langchain-openai>=0.0.8",
     "langgraph>=0.0.50",
     "pydantic>=2.5",
+    "python-dotenv>=1.0.0",
     "typer>=0.9",
     "streamlit>=1.31",
 ]
