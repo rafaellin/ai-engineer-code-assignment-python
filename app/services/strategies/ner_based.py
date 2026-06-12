@@ -92,15 +92,11 @@ class NERBasedStrategy(AddressValidationStrategy):
             entities["state"] = state_m.group(1)
 
         # ── 3. Validate ─────────────────────────────────────────────────────
-        required = ("street", "city", "postal_code", "country")
+        required = ("street", "city", "state", "postal_code", "country")
         missing = [k for k in required if k not in entities]
-        if missing:
-            issues.append(f"missing_address_components: {', '.join(missing)}")
-            explanation.append(f"NER could not detect: {', '.join(missing)}.")
-        else:
-            explanation.append("All required address components detected via NER.")
-
-        is_valid = len(missing) == 0
+        for field in missing:
+            issues.append(f"missing_{field}")
+            explanation.append(f"{field.replace('_', ' ').title()} is missing from the address.")
 
         return AddressValidationResult(
             extracted_entities=entities,

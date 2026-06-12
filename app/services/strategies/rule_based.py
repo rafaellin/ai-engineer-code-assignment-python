@@ -91,29 +91,20 @@ class RuleBasedStrategy(AddressValidationStrategy):
             entities["street"] = parts[0].strip()
 
         # ── 6. Validate required components ─────────────────────────────────
-        required = ("street", "city", "postal_code", "country")
+        required = ("street", "city", "state", "postal_code", "country")
         missing = [k for k in required if k not in entities]
-        if missing:
-            issues.append(f"missing_address_components: {', '.join(missing)}")
-            explanation.append(
-                f"Could not detect the following components: {', '.join(missing)}."
-            )
-        else:
-            explanation.append(
-                "All required address components (street, city, postal code, country) were detected."
-            )
+        for field in missing:
+            issues.append(f"missing_{field}")
+            explanation.append(f"{field.replace('_', ' ').title()} is missing from the address.")
 
         # ── 7. Validate postal-code format ──────────────────────────────────
         if "postal_code" in entities:
             pc_val = entities["postal_code"]
             if not self._is_valid_postal_format(pc_val):
-                issues.append(f"malformed_postal_code: '{pc_val}' does not match expected format")
+                issues.append("malformed_postal_code")
                 explanation.append(f"Postal code '{pc_val}' appears malformed.")
 
-        is_valid = (
-            len(missing) == 0
-            and "malformed_postal_code" not in {i.split(":")[0].strip() for i in issues}
-        )
+        is_valid = "malformed_postal_code" not in issues and len(missing) == 0
 
         return AddressValidationResult(
             extracted_entities=entities,

@@ -16,28 +16,22 @@ from app.services.strategies.base import AddressValidationStrategy
 # ── Pydantic model for structured LLM output ────────────────────────────────
 
 class _LLMAddressOutput(BaseModel):
-    """Schema that the LLM must conform to."""
+    """Raw address components extracted by the LLM."""
 
-    extracted_entities: Dict[str, Optional[str]] = Field(
-        description="Detected address components: street, city, state, postal_code, country"
-    )
-    is_valid: bool = Field(description="True only when street, city, postal_code, and country are present and well-formed")
-    issues: List[str] = Field(description='Issue codes such as "missing_street", "missing_city", "missing_postal_code", "missing_country", "malformed_postal_code"')
-    explanation: List[str] = Field(description="Short human-friendly sentences describing findings")
+    street: Optional[str] = Field(None, description="Street address, e.g. '742 Evergreen Terrace'")
+    city: Optional[str] = Field(None, description="City or locality, e.g. 'Springfield'")
+    state: Optional[str] = Field(None, description="State, province, or region, e.g. 'IL'")
+    postal_code: Optional[str] = Field(None, description="Postal / ZIP code, e.g. '62704'")
+    postal_code_is_valid: bool = Field(False, description="Whether the postal code matches the expected format for its country")
+    country: Optional[str] = Field(None, description="Country, e.g. 'USA'")
 
 
-# ── Prompt template (no JSON format instructions needed — schema handles it) ─
+# ── Prompt template (schema handles the output structure) ─
 
 _SYSTEM_PROMPT = """\
 You are an address validation assistant. Parse the given address and extract \
-structured information from it.
-
-Rules:
-- Extract only what is explicitly present in the text.
-- is_valid should be true only when street, city, postal_code, and country are all present and well-formed.
-- Flag postal codes that contain non-alphanumeric characters (except hyphens/spaces).
-- Use descriptive issue codes such as "missing_street", "missing_city", "missing_postal_code", "missing_country", "malformed_postal_code".
-- explanation should be an array of short human-friendly sentences."""
+each component. Only record what is explicitly present in the text; leave \
+fields as null when a component is not mentioned or malformed."""
 
 
 # ── Strategy ────────────────────────────────────────────────────────────────
@@ -68,11 +62,27 @@ class LLMBasedStrategy(AddressValidationStrategy):
             chain = prompt | structured_llm
             result: _LLMAddressOutput = chain.invoke({"address_text": line1})  # type: ignore[assignment]
 
+            entities = result.model_dump(exclude_none=True)
+            required = ("street", "city", "state", "postal_code", "country")
+            missing = [k for k in required if k not in entities]
+
+            issues: list[str] = []
+            explanation: list[str] = []
+            for field in missing:
+                issues.append(f"missing_{field}")
+                explanation.append(f"{field.replace('_', ' ').title()} is missing from the address.")
+
+            if "postal_code" in entities and not result.postal_code_is_valid:
+                issues.append("malformed_postal_code")
+                explanation.append(f"Postal code '{entities['postal_code']}' appears malformed.")
+
+            is_valid = "malformed_postal_code" not in issues and len(missing) == 0
+
             return AddressValidationResult(
-                extracted_entities={k: v for k, v in result.extracted_entities.items() if v is not None},
-                is_valid=result.is_valid,
-                issues=result.issues,
-                explanation=result.explanation,
+                extracted_entities=entities,
+                is_valid=is_valid,
+                issues=issues,
+                explanation=explanation,
             )
 
         except Exception as exc:
