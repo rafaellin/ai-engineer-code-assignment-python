@@ -19,6 +19,9 @@ class RuleBasedStrategy(AddressValidationStrategy):
         "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC",
         "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
         "DC",
+        # Canadian provinces
+        "AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE",
+        "QC", "SK", "YT",
     }
 
     COUNTRIES: set[str] = {
@@ -69,11 +72,15 @@ class RuleBasedStrategy(AddressValidationStrategy):
         state_idx = None
         for i in range(len(parts) - 1, -1, -1):
             cleaned = parts[i].strip().rstrip(".")
+            # "State ZIP" combined — US format
             m = re.match(r"^([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$", cleaned)
+            if not m:
+                # "State PostalCode" combined — Canada format (e.g. "ON M5A 1A1")
+                m = re.match(r"^([A-Za-z]{2})\s+([A-Z]\d[A-Z]\s?\d[A-Z]\d)$", cleaned, re.IGNORECASE)
             if m and m.group(1).upper() in self.US_STATES:
                 entities["state"] = m.group(1).upper()
                 if "postal_code" not in entities:
-                    entities["postal_code"] = m.group(2)
+                    entities["postal_code"] = m.group(2).upper()
                 state_idx = i
                 break
             if cleaned.upper() in self.US_STATES:
@@ -91,7 +98,7 @@ class RuleBasedStrategy(AddressValidationStrategy):
             entities["street"] = parts[0].strip()
 
         # ── 6. Validate required components ─────────────────────────────────
-        required = ("street", "city", "state", "postal_code", "country")
+        required = ("street", "city", "postal_code", "country")
         missing = [k for k in required if k not in entities]
         for field in missing:
             issues.append(f"missing_{field}")

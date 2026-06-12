@@ -92,7 +92,7 @@ class NERBasedStrategy(AddressValidationStrategy):
             entities["state"] = state_m.group(1)
 
         # ── 3. Validate ─────────────────────────────────────────────────────
-        required = ("street", "city", "state", "postal_code", "country")
+        required = ("street", "city", "postal_code", "country")
         missing = [k for k in required if k not in entities]
         for field in missing:
             issues.append(f"missing_{field}")

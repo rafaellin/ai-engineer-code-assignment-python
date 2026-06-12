@@ -63,7 +63,7 @@ class LLMBasedStrategy(AddressValidationStrategy):
             result: _LLMAddressOutput = chain.invoke({"address_text": line1})  # type: ignore[assignment]
 
             entities = result.model_dump(exclude_none=True)
-            required = ("street", "city", "state", "postal_code", "country")
+            required = ("street", "city", "postal_code", "country")
             missing = [k for k in required if k not in entities]
 
             issues: list[str] = []
