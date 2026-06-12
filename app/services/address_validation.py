@@ -1,9 +1,18 @@
-"""Address validation helper scaffold for the interview task."""
+"""Facade — exposes validate_address_format() and the result type.
+
+Strategy implementations live in ``app.services.strategies.*``.
+Switch strategies by changing the ``ADDRESS_VALIDATION_STRATEGY`` constant.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Shared model
+# ═══════════════════════════════════════════════════════════════════════════════
 
 @dataclass
 class AddressValidationResult:
@@ -22,13 +31,22 @@ class AddressValidationResult:
     explanation: List[str] = field(default_factory=list)
 
 
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Strategy selection — switch between "rule", "ner", or "llm"
+# ═══════════════════════════════════════════════════════════════════════════════
+
+ADDRESS_VALIDATION_STRATEGY: str = "rule"
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  Public API
+# ═══════════════════════════════════════════════════════════════════════════════
+
 def validate_address_format(address_payload: Dict[str, Optional[str]]) -> AddressValidationResult:
     """Analyze the normalized address payload and extract structured signals.
 
-    TODO: Implement an address-format validator that uses NER or heuristic rules to:
-        * Detect street/locality/postal/country fiedls in the Address
-        * Identify malformed components (non-alphanumeric postal codes).
-        * Populate AddressValidationResult with extracted entities, issues, and explanations.
+    Delegates to the strategy selected via the ``ADDRESS_VALIDATION_STRATEGY``
+    module-level constant.
 
     Args:
         address_payload: Address dictionary emitted by the normalization step.
@@ -36,5 +54,15 @@ def validate_address_format(address_payload: Dict[str, Optional[str]]) -> Addres
     Returns:
         AddressValidationResult describing detected entities and format problems.
     """
+    # Lazy import to avoid circular dependency:
+    # address_validation → strategies → base → address_validation
+    from app.services.strategies import get_strategy  # noqa: PLC0415
 
-    raise NotImplementedError("Implement the address validation logic for the interview task.")
+    return get_strategy(ADDRESS_VALIDATION_STRATEGY).validate(address_payload)
+
+
+__all__ = [
+    "AddressValidationResult",
+    "validate_address_format",
+    "ADDRESS_VALIDATION_STRATEGY",
+]
